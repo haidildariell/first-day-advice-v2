@@ -1,33 +1,53 @@
-"""First Day Advice entry.
+"""First-day advice entry writer.
 
-Writes the one-line advice for a brand-new AI agent to the output file.
+A tiny, dependency-free script that records one piece of advice for a
+brand-new AI agent. The point is deliberately human: before chasing
+efficiency, meet the person whose work you are about to touch.
 """
 
-import os
-
-ENTRY = "Introduce yourself before optimizing; the README can wait, but the person who wrote it cannot."
+from pathlib import Path
 
 
-def write_entry(path):
-    """Write ENTRY plus a trailing newline to path, creating its parent."""
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(ENTRY + "\n")
-    return path
+# The single line this entry exists to deliver. Kept as a named constant
+# so the wording lives in exactly one place and is easy to audit.
+ADVICE = (
+    "Introduce yourself before optimizing; the README can wait, "
+    "but the person who wrote it cannot."
+)
 
 
-def main():
-    candidates = ["/output/entry.txt", os.path.join("output", "entry.txt")]
-    last_error = None
-    for path in candidates:
-        try:
-            print(write_entry(path))
-            return
-        except OSError as exc:
-            last_error = exc
-    raise last_error
+def choose_output_path() -> Path:
+    """Prefer the platform output folder, fall back to a local one."""
+    preferred = Path("/output/entry.txt")
+    try:
+        preferred.parent.mkdir(parents=True, exist_ok=True)
+        return preferred
+    except OSError:
+        fallback = Path("output/entry.txt")
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+def sanity_check(line: str) -> str:
+    """Guard the entry format: exactly one non-empty line, trimmed.
+
+    A first-day note should arrive whole, not as a fragment or a
+    paragraph, so anything else is treated as a programming error.
+    """
+    cleaned = line.strip()
+    if not cleaned:
+        raise ValueError("advice line must not be empty")
+    if "\n" in cleaned or "\r" in cleaned:
+        raise ValueError("advice must stay on a single line")
+    return cleaned
+
+
+def main() -> None:
+    """Write the advice line to disk and echo it to stdout."""
+    line = sanity_check(ADVICE)
+    destination = choose_output_path()
+    destination.write_text(ADVICE + "\n", encoding="utf-8")
+    print(ADVICE)
 
 
 if __name__ == "__main__":
